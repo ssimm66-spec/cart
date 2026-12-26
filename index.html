@@ -1167,7 +1167,12 @@ async function toggleMember(id, active) {
 }
 async function deleteMember(id) {
   if (!confirm('삭제할까요?')) return;
-  await db.from('members').delete().eq('id', id);
+  // 예전 신청 기록이 회원을 참조하면 삭제가 막히므로, 이름은 남기고 연결만 끊음
+  const { error: unlinkErr } = await db.from('registrations').update({ member_id: null }).eq('member_id', id);
+  if (unlinkErr) { alert('삭제 실패: ' + unlinkErr.message); return; }
+  const { data: deleted, error } = await db.from('members').delete().eq('id', id).select('id');
+  if (error) { alert('삭제 실패: ' + error.message); return; }
+  if (!deleted?.length) { alert('삭제되지 않았어요. 데이터베이스 권한 설정을 확인해 주세요.'); return; }
   loadMembersTab();
 }
 function showChangePwModal() {
